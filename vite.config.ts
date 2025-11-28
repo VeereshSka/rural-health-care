@@ -5,9 +5,24 @@ import react from '@vitejs/plugin-react';
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     return {
+      base: './', // Important for Electron - use relative paths
       server: {
         port: 3000,
         host: '0.0.0.0',
+      },
+      build: {
+        outDir: 'dist',
+        emptyOutDir: true,
+        // Ensure assets use relative paths for Electron
+        assetsDir: 'assets',
+        rollupOptions: {
+          output: {
+            // Ensure consistent chunk naming
+            chunkFileNames: 'assets/[name]-[hash].js',
+            entryFileNames: 'assets/[name]-[hash].js',
+            assetFileNames: 'assets/[name]-[hash].[ext]'
+          }
+        }
       },
       plugins: [react()],
       define: {

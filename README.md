@@ -5,13 +5,36 @@
 ![Rural Health Care](https://img.shields.io/badge/Healthcare-Rural-green?style=for-the-badge)
 ![React](https://img.shields.io/badge/React-19.2.0-blue?style=for-the-badge&logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue?style=for-the-badge&logo=typescript)
+![Electron](https://img.shields.io/badge/Electron-33.2.0-9FEAF9?style=for-the-badge&logo=electron)
 ![Flask](https://img.shields.io/badge/Flask-3.0-black?style=for-the-badge&logo=flask)
 ![SQLite](https://img.shields.io/badge/SQLite-Database-blue?style=for-the-badge&logo=sqlite)
 ![Gemini AI](https://img.shields.io/badge/Gemini-AI-orange?style=for-the-badge&logo=google)
 
-**An AI-Powered Full-Stack Rural Healthcare Management System**
+**An AI-Powered Desktop & Web Application for Rural Healthcare Management**
+
+🖥️ **Desktop App** | 🌐 **Web App** | ⚡ **Single Command Setup**
 
 </div>
+
+---
+
+## 🚀 Quick Start (Single Command!)
+
+```powershell
+# First time setup (run once)
+npm run setup
+
+# Run as Desktop Application
+npm run desktop
+
+# Run as Web Application
+npm run web
+```
+
+**Or use the batch files:**
+- `setup.bat` - First time setup
+- `start-desktop.bat` - Launch Desktop App
+- `start-web.bat` - Launch Web App
 
 ---
 
@@ -19,7 +42,7 @@
 
 This is a **Mini Project** developed for academic purposes at **Shaydri College of Engineering, Mangalore**.
 
-The Rural Health Care System is an innovative healthcare management application designed specifically for rural areas. It leverages **Google's Gemini AI** to provide intelligent diagnosis assistance, prognosis prediction, and hospital/pharmacy locator services to improve healthcare accessibility in underserved regions.
+The Rural Health Care System is an innovative healthcare management application designed specifically for rural areas. Available as both a **Desktop Application** (Electron) and **Web Application**, it provides flexibility while leveraging **Google's Gemini AI** to provide intelligent diagnosis assistance, prognosis prediction, and hospital/pharmacy locator services to improve healthcare accessibility in underserved regions.
 
 ### 👨‍💻 Developer
 
@@ -52,6 +75,7 @@ AIML Student, Shaydri College of Engineering, Mangalore
 ### Frontend
 | Technology | Version | Purpose |
 |------------|---------|---------|
+| Electron | 33.2 | Desktop App Framework |
 | React | 19.2 | UI Library |
 | TypeScript | 5.8 | Type Safety |
 | Vite | 6.2 | Build Tool |
@@ -77,6 +101,16 @@ AIML Student, Shaydri College of Engineering, Mangalore
 
 ```
 rural-health-care/
+├── 📂 electron/                # Electron Main Process
+│   ├── main.js                # Main process entry
+│   ├── preload.js             # Preload script
+│   └── electron.d.ts          # TypeScript definitions
+│
+├── 📂 assets/                  # App icons and resources
+│   ├── icon.ico               # Windows icon
+│   ├── icon.icns              # macOS icon
+│   └── icon.png               # Linux icon
+│
 ├── 📂 backend/                 # Flask Backend
 │   ├── app/
 │   │   ├── __init__.py        # App factory
@@ -138,56 +172,87 @@ git clone https://github.com/VeereshSka/rural-health-care.git
 cd rural-health-care
 ```
 
-### Step 2: Setup Backend (Flask + SQLite)
+### Step 2: One-Command Setup (Recommended)
 
+**Option A: Double-click Setup**
+```
+Double-click: setup.bat
+```
+
+**Option B: Command Line Setup**
 ```powershell
-# Navigate to backend directory
-cd backend
-
-# Create virtual environment
-python -m venv venv
-
-# Activate virtual environment (Windows PowerShell)
-.\venv\Scripts\Activate.ps1
-
-# Or for Command Prompt:
-# venv\Scripts\activate.bat
-
-# Install Python dependencies
-pip install -r requirements.txt
+npm run setup
 ```
 
-### Step 3: Setup Frontend (React + Vite)
-
-```bash
-# Go back to root directory
-cd ..
-
-# Install Node dependencies
-npm install
-```
-
-### Step 4: Configure Environment Variables
-
-The environment files are already configured with API keys.
-
-**Backend** (`backend/.env`):
-```env
-GEMINI_API_KEY=your_gemini_api_key
-SECRET_KEY=rural-health-care-veeresh-2025-secret
-DATABASE_URL=sqlite:///rural_health.db
-```
-
-**Frontend** (`.env.local`):
-```env
-GEMINI_API_KEY=your_gemini_api_key
-```
+This single command will:
+- ✅ Install all Node.js dependencies
+- ✅ Create Python virtual environment
+- ✅ Install all Python dependencies
 
 ---
 
 ## ▶️ Running the Application
 
-### 🖥️ Terminal 1 - Start Backend Server
+### 🖥️ Desktop Application (Single Command!)
+
+**Option A: Double-click**
+```
+Double-click: start-desktop.bat
+```
+
+**Option B: Command Line**
+```powershell
+npm run desktop
+```
+
+This single command starts:
+- ✅ Backend Flask server (http://localhost:5000)
+- ✅ Frontend Vite server (http://localhost:3000)
+- ✅ Electron Desktop Application
+
+---
+
+### 🌐 Web Application (Single Command!)
+
+**Option A: Double-click**
+```
+Double-click: start-web.bat
+```
+
+**Option B: Command Line**
+```powershell
+npm run web
+```
+
+This single command starts:
+- ✅ Backend Flask server (http://localhost:5000)
+- ✅ Frontend Vite server (http://localhost:3000)
+- ✅ Open browser to http://localhost:3000
+
+---
+
+### ⚙️ Manual Setup (Alternative)
+
+<details>
+<summary>Click to expand manual setup instructions</summary>
+
+#### Setup Backend (Flask + SQLite)
+
+```powershell
+cd backend
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+#### Setup Frontend (React + Vite)
+
+```powershell
+cd ..
+npm install
+```
+
+#### Run Backend
 
 ```powershell
 cd backend
@@ -195,15 +260,45 @@ cd backend
 python run.py
 ```
 
-✅ Backend runs at: **http://localhost:5000**
-
-### 🖥️ Terminal 2 - Start Frontend Server
+#### Run Frontend
 
 ```powershell
 npm run dev
 ```
 
-✅ Frontend runs at: **http://localhost:3000**
+</details>
+
+---
+
+## 📦 Building Desktop Installers
+
+### Build for Windows
+
+```powershell
+npm run dist:win
+```
+
+This creates:
+- `release/Rural Medical Care System-1.0.0-x64.exe` (NSIS installer)
+- `release/Rural Medical Care System-1.0.0-x64-portable.exe` (Portable version)
+
+### Build for macOS
+
+```bash
+npm run dist:mac
+```
+
+### Build for Linux
+
+```bash
+npm run dist:linux
+```
+
+### Build for All Platforms
+
+```bash
+npm run dist
+```
 
 ---
 

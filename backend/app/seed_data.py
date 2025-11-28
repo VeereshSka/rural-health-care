@@ -95,8 +95,8 @@ def seed_database():
 
     if seeded_anything:
         db.session.commit()
-        print("✅ Database seeded successfully!")
+        print("[SUCCESS] Database seeded successfully!")
         if Patient.query.count() == 0:
-            print("ℹ️ No sample patients were inserted. Add patients from the admin dashboard.")
+            print("[INFO] No sample patients were inserted. Add patients from the admin dashboard.")
     else:
-        print("ℹ️ Database already seeded. Nothing to do.")
+        print("[INFO] Database already seeded. Nothing to do.")
