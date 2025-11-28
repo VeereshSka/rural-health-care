@@ -1,34 +1,53 @@
 
 import React, { useState } from 'react';
+import type { UserRole } from '../types';
 
 interface LoginProps {
-  onLogin: (email: string, pass: string) => void;
+  role: UserRole;
+  onLogin: (email: string, pass: string, role: UserRole) => Promise<void>;
   onSwitchToSignUp: () => void;
+  error?: string | null;
 }
 
-const Login: React.FC<LoginProps> = ({ onLogin, onSwitchToSignUp }) => {
+const roleCopy: Record<UserRole, { eyebrow: string; title: string; subtitle: string }> = {
+  admin: {
+    eyebrow: 'Admin Console',
+    title: 'Admin Login',
+    subtitle: 'Secure access to mission control',
+  },
+  citizen: {
+    eyebrow: 'Village User',
+    title: 'My Health Account',
+    subtitle: 'Access your care plan and appointments',
+  },
+};
+
+const Login: React.FC<LoginProps> = ({ role, onLogin, onSwitchToSignUp, error }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
-    // Simulate API call
-    setTimeout(() => {
-      onLogin(email, password);
+    try {
+      await onLogin(email, password, role);
+    } catch {
+      // Error state handled by parent, just stop loading indicator
+    } finally {
       setIsLoading(false);
-    }, 1000);
+    }
   };
   
   const inputStyles = "w-full p-3 bg-gray-100 dark:bg-gray-700/50 border-b-2 border-gray-300 dark:border-gray-600 rounded-t-lg focus:outline-none focus:ring-0 focus:border-sky-500 transition-colors";
 
   return (
     <div className="w-full max-w-md p-8 space-y-6 bg-white rounded-2xl shadow-xl dark:bg-gray-800 transform transition-all duration-300 scale-95 opacity-0 animate-fade-in-scale">
-      <h1 className="text-3xl font-bold text-center text-gray-900 dark:text-white">
-        Welcome Back
-      </h1>
-      <p className="text-center text-gray-500 dark:text-gray-400">Please enter your details to login.</p>
+      <div className="text-center">
+        <p className="text-xs font-semibold tracking-[0.3em] uppercase text-gray-400">{roleCopy[role].eyebrow}</p>
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">{roleCopy[role].title}</h1>
+        <p className="text-gray-500 dark:text-gray-400 mt-1">{roleCopy[role].subtitle}</p>
+      </div>
       <form className="space-y-6" onSubmit={handleSubmit}>
         <div>
           <label
@@ -66,6 +85,11 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSwitchToSignUp }) => {
             required
           />
         </div>
+        {error && (
+          <div className="text-sm text-center text-red-600 bg-red-50 rounded-xl py-2 border border-red-100">
+            {error}
+          </div>
+        )}
         <button
           type="submit"
           disabled={isLoading}
@@ -79,16 +103,22 @@ const Login: React.FC<LoginProps> = ({ onLogin, onSwitchToSignUp }) => {
           )}
           {isLoading ? 'Signing In...' : 'Sign In'}
         </button>
-        <div className="text-sm font-medium text-center text-gray-500 dark:text-gray-400">
-          Not registered?{' '}
-          <button
-            type="button"
-            onClick={onSwitchToSignUp}
-            className="text-sky-700 hover:underline dark:text-sky-500 font-semibold"
-          >
-            Create account
-          </button>
-        </div>
+        {role === 'citizen' ? (
+          <div className="text-sm font-medium text-center text-gray-500 dark:text-gray-400">
+            First time here?{' '}
+            <button
+              type="button"
+              onClick={onSwitchToSignUp}
+              className="text-sky-700 hover:underline dark:text-sky-500 font-semibold"
+            >
+              Register your health ID
+            </button>
+          </div>
+        ) : (
+          <div className="text-sm font-medium text-center text-gray-500 dark:text-gray-400">
+            Admin seats are invite-only. Use the credentials provided by HQ support.
+          </div>
+        )}
       </form>
     </div>
   );

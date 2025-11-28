@@ -3,7 +3,11 @@ import React, { useState } from 'react';
 import { getPrognosis } from '../services/geminiService';
 import type { PrognosisResult } from '../types';
 
-const PrognosisPredictor: React.FC = () => {
+interface PrognosisPredictorProps {
+    onPredictionComplete?: (condition: string) => void;
+}
+
+const PrognosisPredictor: React.FC<PrognosisPredictorProps> = ({ onPredictionComplete }) => {
     const [formData, setFormData] = useState({
         symptoms: '',
         age: '',
@@ -48,6 +52,7 @@ const PrognosisPredictor: React.FC = () => {
             };
             const response = await getPrognosis(prognosisInput);
             setResult(response);
+            onPredictionComplete?.(response.predictedCondition);
 // FIX: Corrected `catch` syntax from `catch (e) =>` to `catch (e)`. This resolves errors related to `setError`, `e`, and `setLoading` being out of scope.
         } catch (e) {
             setError('Failed to get prognosis. The AI model may be overloaded. Please try again later.');

@@ -1,6 +1,8 @@
 
 export type Page = 'Dashboard' | 'Patients' | 'Doctors' | 'Appointments' | 'Pharmacy' | 'Settings' | 'My Location';
 
+export type UserRole = 'admin' | 'citizen';
+
 export interface Profile {
   name: string;
   title: string;
@@ -48,9 +50,17 @@ export interface Doctor {
   specialty: string;
   status: 'Available' | 'On Call' | 'Busy';
   avatarUrl: string;
-  // FIX: Updated location type to match data used in Doctors.tsx.
-  location: 'Mangalore' | 'Shivamogga';
+  location: string;
   phone: string;
+}
+
+export interface RosterDoctor extends Doctor {
+  hospital: string;
+  city: string;
+  state: string;
+  mode: 'In-Person' | 'Teleconsult';
+  languages: string[];
+  rating: number;
 }
 
 export interface Appointment {
@@ -112,4 +122,80 @@ export interface Invoice {
 export interface AdmissionDataPoint {
   day: string;
   count: number;
+}
+
+export interface CredentialMeta {
+  channel: 'SMS' | 'IVR' | 'In-Person';
+  lastUpdated: string;
+  lastResetBy: string;
+}
+
+export interface CitizenProfile {
+  citizenId: string;
+  name: string;
+  age: number;
+  gender: 'Male' | 'Female' | 'Other';
+  village: string;
+  district: string;
+  phone: string;
+  emergencyContact: string;
+  householdId: string;
+  insuranceId?: string;
+  assignedDoctor: string;
+  assignedWorker: string;
+  lastVisit: string;
+  nextVisit: string;
+  chronicConditions: string[];
+  credentials: CredentialMeta;
+}
+
+export interface CareTask {
+  id: string;
+  title: string;
+  description: string;
+  status: 'Pending' | 'In Progress' | 'Completed';
+  dueDate: string;
+}
+
+export interface CitizenAppointmentSummary {
+  id: string;
+  facility: string;
+  doctor: string;
+  date: string;
+  window: string;
+  status: 'Scheduled' | 'Confirmed' | 'Completed' | 'Cancelled';
+  channel: 'In-Person' | 'Teleconsult';
+}
+
+export interface SupportChannel {
+  label: string;
+  value: string;
+  type: 'Phone' | 'WhatsApp' | 'SMS';
+  availability: string;
+}
+
+export interface CitizenVitals {
+  glucose?: string;
+  bloodPressure?: string;
+  pulse?: string;
+  lastSynced?: string;
+}
+
+export interface CitizenAccount {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  createdAt: string;
+  village?: string;
+  district?: string;
+  householdId?: string;
+  insuranceId?: string;
+  preferredFacility?: string;
+  latitude?: number;
+  longitude?: number;
+  vitals?: CitizenVitals;
+  assignedDoctor?: string;
+  assignedWorker?: string;
+  nextVisit?: string;
 }

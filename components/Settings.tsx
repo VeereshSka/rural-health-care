@@ -1,6 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import type { Profile } from '../types';
 import { ICONS } from '../constants';
+
+// Storage key for profile persistence
+const PROFILE_STORAGE_KEY = 'userProfile';
 
 // Define Crop type locally as we can't import from 'react-image-crop'
 interface Crop {
@@ -66,6 +69,7 @@ interface SettingsProps {
 const Settings: React.FC<SettingsProps> = ({ profile, setProfile }) => {
   const [localProfile, setLocalProfile] = useState<Profile>(profile);
   const [profileSaved, setProfileSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   
   const [passwords, setPasswords] = useState({
     currentPassword: '',
@@ -86,6 +90,11 @@ const Settings: React.FC<SettingsProps> = ({ profile, setProfile }) => {
   const inputStyles = "w-full p-3 bg-gray-100 dark:bg-gray-700/50 border-b-2 border-gray-300 dark:border-gray-600 rounded-t-lg focus:outline-none focus:ring-0 focus:border-sky-500 transition-colors";
   const CameraIcon = ICONS['Camera'];
 
+  // Sync localProfile with parent profile when it changes externally
+  useEffect(() => {
+    setLocalProfile(profile);
+  }, [profile]);
+
 
   const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -94,12 +103,62 @@ const Settings: React.FC<SettingsProps> = ({ profile, setProfile }) => {
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setCrop(undefined); // Reset crop when new image is selected
+      const file = e.target.files[0];
       const reader = new FileReader();
-      reader.addEventListener('load', () =>
-        setImageSrcForCrop(reader.result?.toString() || ''),
-      );
-      reader.readAsDataURL(e.target.files[0]);
+      
+      reader.addEventListener('load', () => {
+        const imageDataUrl = reader.result?.toString() || '';
+        
+        // If ReactCrop is available, use cropping
+        if (ReactCrop) {
+          setCrop(undefined);
+          setImageSrcForCrop(imageDataUrl);
+        } else {
+          // Fallback: directly set the image without cropping
+          // Resize the image to a reasonable size
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxSize = 200;
+            let width = img.width;
+            let height = img.height;
+            
+            if (width > height) {
+              if (width > maxSize) {
+                height *= maxSize / width;
+                width = maxSize;
+              }
+            } else {
+              if (height > maxSize) {
+                width *= maxSize / height;
+                height = maxSize;
+              }
+            }
+            
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, width, height);
+              const resizedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+              
+              // Update local profile
+              const updatedProfile = { ...localProfile, avatarUrl: resizedDataUrl };
+              setLocalProfile(updatedProfile);
+              
+              // Auto-save to localStorage and global state immediately
+              localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updatedProfile));
+              setProfile(updatedProfile);
+              
+              // Show saved message
+              setProfileSaved(true);
+              setTimeout(() => setProfileSaved(false), 3000);
+            }
+          };
+          img.src = imageDataUrl;
+        }
+      });
+      reader.readAsDataURL(file);
     }
   };
   
@@ -110,18 +169,42 @@ const Settings: React.FC<SettingsProps> = ({ profile, setProfile }) => {
                 imgRef.current,
                 completedCrop
             );
-            setLocalProfile(prev => ({ ...prev, avatarUrl: croppedImageUrl }));
+            
+            // Update local profile
+            const updatedProfile = { ...localProfile, avatarUrl: croppedImageUrl };
+            setLocalProfile(updatedProfile);
+            
+            // Auto-save to localStorage and global state immediately
+            localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(updatedProfile));
+            setProfile(updatedProfile);
+            
             setImageSrcForCrop(null); // Close modal
+            
+            // Show saved message
+            setProfileSaved(true);
+            setTimeout(() => setProfileSaved(false), 3000);
         } catch (e) {
             console.error('Error cropping image:', e);
         }
     }
   };
 
-  const handleProfileSave = () => {
-    setProfile(localProfile); // Update global state
-    setProfileSaved(true);
-    setTimeout(() => setProfileSaved(false), 3000);
+  const handleProfileSave = async () => {
+    setIsSaving(true);
+    try {
+      // Save to localStorage first (immediate persistence)
+      localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(localProfile));
+      
+      // Update global state (this will also trigger the useEffect in CitizenApp to sync with backend)
+      setProfile(localProfile);
+      
+      setProfileSaved(true);
+      setTimeout(() => setProfileSaved(false), 3000);
+    } catch (error) {
+      console.error('Failed to save profile:', error);
+    } finally {
+      setIsSaving(false);
+    }
   };
   
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -192,11 +275,17 @@ const Settings: React.FC<SettingsProps> = ({ profile, setProfile }) => {
                     title="Change profile picture"
                     aria-label="Change profile picture"
                 >
-                    <img
-                        className="h-32 w-32 rounded-full object-cover ring-4 ring-sky-500/50 group-hover:brightness-75 transition-all duration-300"
-                        src={localProfile.avatarUrl}
-                        alt="User avatar"
-                    />
+                    {localProfile.avatarUrl && localProfile.avatarUrl.startsWith('data:') ? (
+                      <img
+                          className="h-32 w-32 rounded-full object-cover ring-4 ring-sky-500/50 group-hover:brightness-75 transition-all duration-300"
+                          src={localProfile.avatarUrl}
+                          alt="User avatar"
+                      />
+                    ) : (
+                      <div className="h-32 w-32 rounded-full bg-gradient-to-br from-sky-400 to-sky-600 ring-4 ring-sky-500/50 flex items-center justify-center group-hover:brightness-75 transition-all duration-300">
+                        <span className="text-5xl font-bold text-white">{localProfile.name?.charAt(0)?.toUpperCase() || 'U'}</span>
+                      </div>
+                    )}
                     <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-50 rounded-full flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                         <CameraIcon className="h-8 w-8 text-white" />
                         <span className="text-white text-sm mt-1 font-semibold">Change</span>
@@ -210,7 +299,7 @@ const Settings: React.FC<SettingsProps> = ({ profile, setProfile }) => {
                     accept="image/*"
                     aria-hidden="true"
                 />
-                <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Click image to upload a new one</p>
+                <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Click to upload a new photo</p>
             </div>
             <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div>
@@ -260,9 +349,26 @@ const Settings: React.FC<SettingsProps> = ({ profile, setProfile }) => {
             </div>
         </div>
         <div className="mt-6 flex justify-end items-center gap-4">
-            {profileSaved && <span className="text-sm text-green-600 dark:text-green-400">Profile updated successfully!</span>}
-            <button onClick={handleProfileSave} className="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:shadow-lg active:scale-95 transition-all">
-                Save Changes
+            {profileSaved && <span className="text-sm text-green-600 dark:text-green-400 flex items-center gap-1">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              Profile saved successfully!
+            </span>}
+            <button 
+              onClick={handleProfileSave} 
+              disabled={isSaving}
+              className="bg-sky-500 hover:bg-sky-600 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:shadow-lg active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            >
+              {isSaving ? (
+                <>
+                  <svg className="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Saving...
+                </>
+              ) : 'Save Changes'}
             </button>
         </div>
       </div>

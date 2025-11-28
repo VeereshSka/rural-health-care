@@ -2,8 +2,9 @@
 import { GoogleGenAI, Type, Modality } from "@google/genai";
 import type { MedicalFacility, DiagnosisResult, PrognosisResult, AdmissionDataPoint } from "../types";
 
-// FIX: Simplified GoogleGenAI initialization to directly use process.env.API_KEY as per coding guidelines.
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+// Use GEMINI_API_KEY from environment (Vite exposes it via import.meta.env)
+const apiKey = import.meta.env.VITE_GEMINI_API_KEY || import.meta.env.GEMINI_API_KEY || process.env.API_KEY || '';
+const ai = new GoogleGenAI({ apiKey });
 
 export const getDiagnosis = async (symptoms: string): Promise<DiagnosisResult[]> => {
   if (!symptoms) {
@@ -156,19 +157,46 @@ export const getPrognosis = async (data: PrognosisInput): Promise<PrognosisResul
     };
 
 export const getCityFromCoordinates = async (coords: { latitude: number; longitude: number }): Promise<string> => {
-  const prompt = `Based on the latitude ${coords.latitude} and longitude ${coords.longitude}, identify if the location is within or very near to a city from this list: ["Mangalore", "Shivamogga"]. If it is, return that city's name. Otherwise, return the actual current city name. Respond with only the single city name.`;
-
+  // Use OpenStreetMap Nominatim for FREE and ACCURATE reverse geocoding
+  // This replaces the unreliable Gemini-based approach
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
-      contents: prompt,
-    });
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${coords.latitude}&lon=${coords.longitude}&zoom=10`,
+      {
+        headers: {
+          'User-Agent': 'RuralHealthCare/1.0'
+        }
+      }
+    );
     
-    let city = response.text.trim();
-    // Clean up potential unwanted characters from the LLM response
-    city = city.replace(/["'.]/g, '');
+    if (!response.ok) throw new Error('Geocoding failed');
+    
+    const data = await response.json();
+    
+    // Extract city from the response
+    let city = data.address?.city || 
+               data.address?.town || 
+               data.address?.village ||
+               data.address?.county ||
+               data.address?.state_district ||
+               'Unknown Location';
+    
+    // Normalize Karnataka city names
+    const normalizedCity = city.toLowerCase();
+    if (normalizedCity.includes('mangal') || normalizedCity.includes('mangaluru')) {
+      return 'Mangalore';
+    }
+    if (normalizedCity.includes('shivamogga') || normalizedCity.includes('shimoga')) {
+      return 'Shivamogga';
+    }
+    if (normalizedCity.includes('bangalore') || normalizedCity.includes('bengaluru')) {
+      return 'Bangalore';
+    }
+    if (normalizedCity.includes('mysore') || normalizedCity.includes('mysuru')) {
+      return 'Mysore';
+    }
+    
     return city;
-
   } catch (error) {
     console.error("Error getting city from coordinates:", error);
     return "Unknown Location";

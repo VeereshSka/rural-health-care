@@ -1,36 +1,7 @@
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import type { Doctor } from '../types';
-
-const specialistDoctors: Doctor[] = [
-  // Mangalore Doctors
-  { id: 'D001', name: 'Dr. Anjali Rao', specialty: 'Cardiology', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/women/1.jpg', location: 'Mangalore', phone: '+919876543210' },
-  { id: 'D002', name: 'Dr. Prakash Kamath', specialty: 'Orthopedics', status: 'On Call', avatarUrl: 'https://randomuser.me/api/portraits/men/2.jpg', location: 'Mangalore', phone: '+919876543211' },
-  { id: 'D003', name: 'Dr. Vidya Shenoy', specialty: 'Pediatrics', status: 'Busy', avatarUrl: 'https://randomuser.me/api/portraits/women/3.jpg', location: 'Mangalore', phone: '+919876543212' },
-  { id: 'D004', name: 'Dr. Rajesh Alva', specialty: 'Neurology', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/men/4.jpg', location: 'Mangalore', phone: '+919876543213' },
-  { id: 'D005', name: 'Dr. Suma Shetty', specialty: 'Dermatology', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/women/5.jpg', location: 'Mangalore', phone: '+919876543214' },
-  { id: 'D006', name: 'Dr. Ganesh Pai', specialty: 'Gastroenterology', status: 'Busy', avatarUrl: 'https://randomuser.me/api/portraits/men/6.jpg', location: 'Mangalore', phone: '+919876543215' },
-  { id: 'D013', name: 'Dr. Arjun Shetty', specialty: 'Urology', status: 'On Call', avatarUrl: 'https://randomuser.me/api/portraits/men/13.jpg', location: 'Mangalore', phone: '+919876543216' },
-  { id: 'D014', name: 'Dr. Meera Fernandes', specialty: 'Rheumatology', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/women/14.jpg', location: 'Mangalore', phone: '+919876543217' },
-  { id: 'D015', name: 'Dr. Nithin Bhandary', specialty: 'Oncology', status: 'Busy', avatarUrl: 'https://randomuser.me/api/portraits/men/15.jpg', location: 'Mangalore', phone: '+919876543218' },
-  { id: 'D016', name: "Dr. Prema D'Souza", specialty: 'Nephrology', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/women/16.jpg', location: 'Mangalore', phone: '+919876543219' },
-
-
-  // Shivamogga Doctors
-  { id: 'D007', name: 'Dr. B. M. Suresh', specialty: 'Orthopedics', status: 'On Call', avatarUrl: 'https://randomuser.me/api/portraits/men/7.jpg', location: 'Shivamogga', phone: '+919876543220' },
-  { id: 'D008', name: 'Dr. Asha Kirana', specialty: 'Gynecology', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/women/8.jpg', location: 'Shivamogga', phone: '+919876543221' },
-  { id: 'D009', name: 'Dr. Girish H', specialty: 'ENT', status: 'Busy', avatarUrl: 'https://randomuser.me/api/portraits/men/9.jpg', location: 'Shivamogga', phone: '+919876543222' },
-  { id: 'D010', name: 'Dr. Vinayaka K. S.', specialty: 'Pediatrics', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/women/10.jpg', location: 'Shivamogga', phone: '+919876543223' },
-  { id: 'D011', name: 'Dr. M. G. Bhat', specialty: 'General Medicine', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/men/11.jpg', location: 'Shivamogga', phone: '+919876543224' },
-  { id: 'D012', name: 'Dr. G. Kodandaram', specialty: 'Cardiology', status: 'Busy', avatarUrl: 'https://randomuser.me/api/portraits/men/12.jpg', location: 'Shivamogga', phone: '+919876543225' },
-  { id: 'D017', name: 'Dr. S. P. Hegde', specialty: 'General Surgery', status: 'On Call', avatarUrl: 'https://randomuser.me/api/portraits/men/17.jpg', location: 'Shivamogga', phone: '+919876543226' },
-  { id: 'D018', name: 'Dr. Nagaraj Naik', specialty: 'Dermatology', status: 'Busy', avatarUrl: 'https://randomuser.me/api/portraits/men/18.jpg', location: 'Shivamogga', phone: '+919876543227' },
-  { id: 'D019', name: 'Dr. Shruthi Sharma', specialty: 'Psychiatry', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/women/19.jpg', location: 'Shivamogga', phone: '+919876543228' },
-  { id: 'D020', name: 'Dr. Chetan Kumar', specialty: 'Pulmonology', status: 'On Call', avatarUrl: 'https://randomuser.me/api/portraits/men/20.jpg', location: 'Shivamogga', phone: '+919876543229' },
-  { id: 'D021', name: 'Dr. Santosh Kumar', specialty: 'Neurology', status: 'Available', avatarUrl: 'https://randomuser.me/api/portraits/men/21.jpg', location: 'Shivamogga', phone: '+919876543230' },
-  { id: 'D022', name: 'Dr. Poornima K.', specialty: 'Gynecology', status: 'Busy', avatarUrl: 'https://randomuser.me/api/portraits/women/22.jpg', location: 'Shivamogga', phone: '+919876543231' },
-];
-
+import { doctorsApi } from '../services/api';
 
 const statusColors: { [key in Doctor['status']]: { bg: string; text: string; dot: string } } = {
   Available: { bg: 'bg-green-100 dark:bg-green-900/50', text: 'text-green-700 dark:text-green-300', dot: 'bg-green-500' },
@@ -81,17 +52,48 @@ interface DoctorsProps {
 }
 
 const Doctors: React.FC<DoctorsProps> = ({ onBookAppointment, userLocation }) => {
+    const [doctors, setDoctors] = useState<Doctor[]>([]);
     const [searchTerm, setSearchTerm] = useState('');
     const [specialtyFilter, setSpecialtyFilter] = useState('All');
     const [statusFilter, setStatusFilter] = useState<'All' | Doctor['status']>('All');
     const [locationFilter, setLocationFilter] = useState('All');
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
-    const specialties = useMemo(() => ['All', ...Array.from(new Set(specialistDoctors.map(d => d.specialty)))], []);
+    const specialties = useMemo(() => ['All', ...Array.from(new Set(doctors.map(d => d.specialty)))], [doctors]);
     const statuses: Array<'All' | Doctor['status']> = ['All', 'Available', 'On Call', 'Busy'];
-    const locations = useMemo(() => ['All', 'Mangalore', 'Shivamogga'], []);
+    const locations = useMemo(() => ['All', ...Array.from(new Set(doctors.map(d => d.location)))], [doctors]);
 
     const inputStyles = "w-full p-3 bg-gray-100 dark:bg-gray-700/50 border-b-2 border-gray-300 dark:border-gray-600 rounded-t-lg focus:outline-none focus:ring-0 focus:border-sky-500 transition-colors";
 
+    // Fetch doctors from API
+    const fetchDoctors = useCallback(async () => {
+        try {
+            setIsLoading(true);
+            setError(null);
+            const data = await doctorsApi.getAll();
+            const transformedDoctors: Doctor[] = data.map((d: any) => ({
+                id: d.doctor_id || d.id,
+                name: d.name,
+                specialty: d.specialty,
+                status: d.status || 'Available',
+                avatarUrl: d.avatar_url || d.avatarUrl || `https://randomuser.me/api/portraits/${Math.random() > 0.5 ? 'women' : 'men'}/${Math.floor(Math.random() * 99)}.jpg`,
+                location: d.location || 'Mangalore',
+                phone: d.phone || '',
+            }));
+            setDoctors(transformedDoctors);
+        } catch (err) {
+            console.error('Failed to fetch doctors:', err);
+            setError('Failed to load doctors. Please check if the backend is running.');
+            setDoctors([]);
+        } finally {
+            setIsLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        fetchDoctors();
+    }, [fetchDoctors]);
 
     useEffect(() => {
         if (userLocation) {
@@ -103,18 +105,44 @@ const Doctors: React.FC<DoctorsProps> = ({ onBookAppointment, userLocation }) =>
     }, [userLocation, locations]);
 
     const filteredDoctors = useMemo(() => {
-        return specialistDoctors.filter(doctor => {
+        return doctors.filter(doctor => {
             const matchesSearch = doctor.name.toLowerCase().includes(searchTerm.toLowerCase()) || doctor.specialty.toLowerCase().includes(searchTerm.toLowerCase());
             const matchesSpecialty = specialtyFilter === 'All' || doctor.specialty === specialtyFilter;
             const matchesStatus = statusFilter === 'All' || doctor.status === statusFilter;
             const matchesLocation = locationFilter === 'All' || doctor.location === locationFilter;
             return matchesSearch && matchesSpecialty && matchesStatus && matchesLocation;
         });
-    }, [searchTerm, specialtyFilter, statusFilter, locationFilter]);
+    }, [doctors, searchTerm, specialtyFilter, statusFilter, locationFilter]);
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center min-h-[400px]">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-sky-500"></div>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
-            <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Doctor Directory</h2>
+            <div className="flex justify-between items-center">
+                <h2 className="text-3xl font-bold text-gray-800 dark:text-white">Doctor Directory</h2>
+                <button 
+                    onClick={fetchDoctors}
+                    disabled={isLoading}
+                    className="text-sky-500 hover:text-sky-600 disabled:text-gray-400 p-2"
+                    title="Refresh doctors"
+                >
+                    <svg className={`h-5 w-5 ${isLoading ? 'animate-spin' : ''}`} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+            </div>
+            
+            {error && (
+                <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg text-red-700 dark:text-red-400">
+                    {error}
+                </div>
+            )}
             
             <div className="p-4 bg-white dark:bg-gray-800 rounded-2xl shadow-lg">
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
