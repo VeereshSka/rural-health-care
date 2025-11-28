@@ -1,6 +1,8 @@
 
 import React, { useState, useEffect } from 'react';
 import type { MedicalFacility } from '../types';
+import { getManualLocation, saveManualLocation, clearManualLocation as clearStoredManualLocation, subscribeToLocationChanges, StoredManualLocation } from '../lib/locationSync';
+import { getActiveCitizenAccount } from '../lib/citizenAccounts';
 
 // Use OpenStreetMap Overpass API to find nearby hospitals (FREE, no API key needed)
 const findNearbyHospitalsOSM = async (
@@ -101,20 +103,35 @@ const HospitalLocator: React.FC = () => {
     const [manualCity, setManualCity] = useState('');
     const [citySearching, setCitySearching] = useState(false);
     const [locationName, setLocationName] = useState('');
+    const [ownerId] = useState<string | undefined>(() => {
+        const active = getActiveCitizenAccount();
+        return active?.email?.toLowerCase() || active?.id;
+    });
 
     // Get user location on component mount
     useEffect(() => {
-        // Check if there's a saved manual location
-        const savedLocation = localStorage.getItem('hospitalLocatorLocation');
+        // Check if there's a saved manual location from shared storage
+        const savedLocation = getManualLocation(ownerId);
         if (savedLocation) {
-            const parsed = JSON.parse(savedLocation);
-            setUserLocation({ latitude: parsed.latitude, longitude: parsed.longitude });
-            setLocationName(parsed.name || 'Saved Location');
+            setUserLocation({ latitude: savedLocation.latitude, longitude: savedLocation.longitude });
+            setLocationName(savedLocation.name || 'Saved Location');
             setLocationStatus('manual');
         } else {
             getUserLocation();
         }
-    }, []);
+        
+        // Subscribe to location changes from other components
+        const unsubscribe = subscribeToLocationChanges(() => {
+            const newLocation = getManualLocation(ownerId);
+            if (newLocation) {
+                setUserLocation({ latitude: newLocation.latitude, longitude: newLocation.longitude });
+                setLocationName(newLocation.name || 'Saved Location');
+                setLocationStatus('manual');
+            }
+        });
+        
+        return () => unsubscribe();
+    }, [ownerId]);
 
     // Search for city using OpenStreetMap Nominatim
     const searchCity = async (cityName: string) => {
@@ -130,10 +147,12 @@ const HospitalLocator: React.FC = () => {
             
             if (data.length > 0) {
                 const { lat, lon, display_name } = data[0];
-                const newLocation = {
+                const newLocation: StoredManualLocation = {
                     latitude: parseFloat(lat),
                     longitude: parseFloat(lon),
-                    name: display_name.split(',')[0] // Get first part of address
+                    name: display_name.split(',')[0], // Get first part of address
+                    isManual: true,
+                    ownerId
                 };
                 
                 setUserLocation({ latitude: newLocation.latitude, longitude: newLocation.longitude });
@@ -143,8 +162,8 @@ const HospitalLocator: React.FC = () => {
                 setManualCity('');
                 setError('');
                 
-                // Save to localStorage
-                localStorage.setItem('hospitalLocatorLocation', JSON.stringify(newLocation));
+                // Save to shared location storage
+                saveManualLocation(newLocation);
             } else {
                 setError('City not found. Please try a different name.');
             }
@@ -157,7 +176,7 @@ const HospitalLocator: React.FC = () => {
     };
 
     const clearManualLocation = () => {
-        localStorage.removeItem('hospitalLocatorLocation');
+        clearStoredManualLocation();
         setLocationName('');
         setLocationStatus('idle');
         getUserLocation();
@@ -165,8 +184,9 @@ const HospitalLocator: React.FC = () => {
 
     const getUserLocation = () => {
         if (!navigator.geolocation) {
-            setError('Geolocation is not supported by your browser.');
+            setError('Geolocation is not supported by your browser. Please set your location manually.');
             setLocationStatus('denied');
+            setShowManualLocation(true);
             return;
         }
 
@@ -196,10 +216,8 @@ const HospitalLocator: React.FC = () => {
             (err) => {
                 console.error('Location error:', err);
                 setLocationStatus('denied');
-                // Use default location (Mangalore) as fallback
-                setUserLocation({ latitude: 12.9141, longitude: 74.8560 });
-                setLocationName('Mangalore (Default)');
-                setError('Using default location (Mangalore). Click "Set Location" for accurate results.');
+                setShowManualLocation(true);
+                setError('Location access denied. Please set your location manually to find nearby hospitals.');
             },
             { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
         );
@@ -213,8 +231,9 @@ const HospitalLocator: React.FC = () => {
         // If no location yet, try to get it first
         if (!userLocation) {
             if (!navigator.geolocation) {
-                setError('Geolocation is not supported by your browser.');
+                setError('Geolocation is not supported. Please set your location manually.');
                 setLoading(false);
+                setShowManualLocation(true);
                 return;
             }
 
@@ -231,19 +250,28 @@ const HospitalLocator: React.FC = () => {
                 setUserLocation({ latitude, longitude });
                 setLocationStatus('granted');
                 
+                // Get location name
+                try {
+                    const response = await fetch(
+                        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`,
+                        { headers: { 'User-Agent': 'RuralHealthCare/1.0' } }
+                    );
+                    const data = await response.json();
+                    if (data.address) {
+                        setLocationName(data.address.city || data.address.town || data.address.village || data.address.suburb || 'Current Location');
+                    }
+                } catch {
+                    setLocationName('Current Location');
+                }
+                
                 // Now search with this location
                 await searchWithLocation(latitude, longitude, searchTerm);
             } catch (err: any) {
                 console.error('Location error:', err);
-                // Use Mangalore as default fallback
-                const defaultLat = 12.9141;
-                const defaultLon = 74.8560;
-                setUserLocation({ latitude: defaultLat, longitude: defaultLon });
                 setLocationStatus('denied');
-                setError('Using default location (Mangalore). Enable location for better results.');
-                
-                // Search with default location
-                await searchWithLocation(defaultLat, defaultLon, searchTerm);
+                setShowManualLocation(true);
+                setError('Please set your location manually to search for nearby hospitals.');
+                setLoading(false);
             }
         } else {
             await searchWithLocation(userLocation.latitude, userLocation.longitude, searchTerm);
@@ -406,40 +434,112 @@ const HospitalLocator: React.FC = () => {
                 </div>
             )}
 
-            {/* Search Input */}
-            <div className="flex flex-col sm:flex-row gap-3 mb-4">
-                <div className="relative flex-1">
-                    <svg className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            {/* Filter Section */}
+            <div className="bg-gradient-to-br from-gray-50/50 to-white/50 dark:from-gray-700/30 dark:to-gray-800/30 border border-gray-200/50 dark:border-gray-600/50 rounded-xl p-4 mb-4">
+                <h4 className="text-sm font-bold text-gray-700 dark:text-gray-300 mb-3 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-sky-500" viewBox="0 0 20 20" fill="currentColor">
+                        <path fillRule="evenodd" d="M3 3a1 1 0 011-1h12a1 1 0 011 1v3a1 1 0 01-.293.707L12 11.414V15a1 1 0 01-.293.707l-2 2A1 1 0 018 17v-5.586L3.293 6.707A1 1 0 013 6V3z" clipRule="evenodd" />
                     </svg>
-                    <input
-                        type="text"
-                        value={symptoms}
-                        onChange={(e) => setSymptoms(e.target.value)}
-                        onKeyDown={(e) => e.key === 'Enter' && !loading && handleSymptomSearch()}
-                        placeholder="e.g., 'Cardiology', 'Fever', 'Eye'"
-                        className="w-full pl-12 pr-4 py-3 bg-white/50 dark:bg-gray-700/50 backdrop-blur-sm border border-gray-200 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-500 transition-all"
-                        aria-label="Symptom or specialty input"
-                    />
+                    Search Filters
+                </h4>
+                
+                {/* Disease/Specialty Type Input */}
+                <div className="mb-3">
+                    <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5">Disease Type / Specialty</label>
+                    <div className="relative">
+                        <svg className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input
+                            type="text"
+                            value={symptoms}
+                            onChange={(e) => setSymptoms(e.target.value)}
+                            placeholder="e.g., 'Cardiology', 'Fever', 'Eye', 'Dental'"
+                            className="w-full pl-10 pr-4 py-2.5 text-sm bg-white/80 dark:bg-gray-700/50 backdrop-blur-sm border border-gray-200 dark:border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/50 focus:border-sky-500 transition-all"
+                            aria-label="Disease type or specialty input"
+                        />
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                        {['Cardiology', 'Dental', 'Eye', 'Orthopedic', 'Pediatric', 'General'].map((specialty) => (
+                            <button
+                                key={specialty}
+                                onClick={() => setSymptoms(specialty)}
+                                className={`text-xs px-2.5 py-1 rounded-lg transition-all font-medium ${
+                                    symptoms === specialty 
+                                        ? 'bg-sky-500 text-white' 
+                                        : 'bg-white/50 dark:bg-gray-700/50 text-gray-600 dark:text-gray-400 hover:bg-sky-500/10 hover:text-sky-600 dark:hover:text-sky-400'
+                                }`}
+                            >
+                                {specialty}
+                            </button>
+                        ))}
+                    </div>
                 </div>
+                
+                {/* Location Display */}
+                <div className="mb-3">
+                    <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5">Location</label>
+                    <div className="flex items-center gap-2">
+                        <div className="flex-1 px-3 py-2.5 text-sm bg-white/80 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300">
+                            {locationName ? (
+                                <span className="flex items-center">
+                                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 mr-2 text-sky-500" viewBox="0 0 20 20" fill="currentColor">
+                                        <path fillRule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clipRule="evenodd" />
+                                    </svg>
+                                    {locationName}
+                                </span>
+                            ) : locationStatus === 'fetching' ? (
+                                <span className="flex items-center text-gray-400">
+                                    <svg className="animate-spin h-4 w-4 mr-2" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                                    </svg>
+                                    Detecting location...
+                                </span>
+                            ) : (
+                                <span className="text-gray-400">No location set</span>
+                            )}
+                        </div>
+                        <button
+                            onClick={() => setShowManualLocation(!showManualLocation)}
+                            className="px-3 py-2.5 text-sm bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-all font-medium"
+                        >
+                            Change
+                        </button>
+                    </div>
+                </div>
+                
+                {/* Apply Filters Button */}
                 <button
                     onClick={handleSymptomSearch}
-                    disabled={loading}
-                    className="bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-white font-bold py-3 px-5 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center shrink-0"
-                    aria-label="Search for hospitals by symptom"
+                    disabled={loading || !userLocation}
+                    className="w-full bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg shadow-emerald-500/20 hover:shadow-xl hover:shadow-emerald-500/30 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+                    aria-label="Apply filters and search"
                 >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                        <path fillRule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clipRule="evenodd" />
-                    </svg>
-                    <span className="ml-2">Search</span>
+                    {loading ? (
+                        <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                    ) : (
+                        <>
+                            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                                <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                            </svg>
+                            Apply Filters & Search
+                        </>
+                    )}
                 </button>
+                {!userLocation && !loading && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 text-center">Please set your location first to search</p>
+                )}
             </div>
             
             {/* Find Nearest Button */}
              <div className="mb-4">
                 <button
                     onClick={handleFindNearest}
-                    disabled={loading}
+                    disabled={loading || !userLocation}
                     className="w-full bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-600 hover:to-cyan-600 text-white font-bold py-3.5 px-4 rounded-xl shadow-lg shadow-sky-500/20 hover:shadow-xl hover:shadow-sky-500/30 active:scale-[0.98] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
                     aria-label="Find nearest general hospital"
                 >

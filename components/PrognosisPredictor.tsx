@@ -62,7 +62,7 @@ const PrognosisPredictor: React.FC<PrognosisPredictorProps> = ({ onPredictionCom
         }
     };
 
-    const inputStyles = "w-full p-3 bg-gray-100 dark:bg-gray-700/50 border-b-2 border-gray-300 dark:border-gray-600 rounded-t-lg focus:outline-none focus:ring-0 focus:border-sky-500 transition-colors";
+    const inputStyles = "w-full p-3 bg-gray-100 dark:bg-gray-700/50 border-b-2 border-gray-300 dark:border-gray-600 rounded-t-lg focus:outline-none focus:ring-0 focus:border-sky-500 transition-colors text-gray-800 dark:text-white placeholder-gray-400 dark:placeholder-gray-500";
 
     return (
         <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-lg h-full flex flex-col">
@@ -95,7 +95,17 @@ const PrognosisPredictor: React.FC<PrognosisPredictorProps> = ({ onPredictionCom
                     </div>
                 </fieldset>
             </div>
-             {error && <p className="text-red-500 text-sm mt-3">{error}</p>}
+             {error && (
+                <div className="mt-4 p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg flex items-start gap-3">
+                    <svg className="w-5 h-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div>
+                        <p className="font-semibold text-red-800 dark:text-red-300">Prediction Failed</p>
+                        <p className="text-sm text-red-700 dark:text-red-400 mt-1">{error}</p>
+                    </div>
+                </div>
+             )}
             <button
                 onClick={handleSubmit}
                 disabled={loading || !isFormValid()}
@@ -113,15 +123,15 @@ const PrognosisPredictor: React.FC<PrognosisPredictorProps> = ({ onPredictionCom
             {result && (
                 <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 overflow-y-auto flex-1 space-y-4">
                     <div>
-                        <h4 className="text-lg font-semibold text-gray-800 dark:text-white">Predicted Condition:</h4>
-                        <div className="flex justify-between items-center mt-2 p-4 bg-gray-100 dark:bg-gray-700/50 rounded-lg">
-                           <span className="text-lg font-bold text-sky-600 dark:text-sky-400">{result.predictedCondition}</span>
-                           <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Confidence: <span className="font-bold text-lg">{result.confidenceScore}%</span></span>
+                        <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Predicted Condition:</h4>
+                        <div className="flex justify-between items-center mt-2 p-4 bg-sky-50 dark:bg-gray-700/50 border border-sky-200 dark:border-gray-600 rounded-lg">
+                           <span className="text-lg font-bold text-sky-700 dark:text-sky-400">{result.predictedCondition}</span>
+                           <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">Confidence: <span className="font-bold text-lg text-green-600 dark:text-green-400">{result.confidenceScore}%</span></span>
                         </div>
                     </div>
                      <div>
-                        <h4 className="text-lg font-semibold text-gray-800 dark:text-white">Recommended Solution:</h4>
-                        <p className="mt-2 p-4 bg-gray-100 dark:bg-gray-700/50 rounded-lg text-gray-700 dark:text-gray-300 whitespace-pre-wrap font-mono text-sm">{result.recommendedSolution}</p>
+                        <h4 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Recommended Solution:</h4>
+                        <p className="mt-2 p-4 bg-emerald-50 dark:bg-gray-700/50 border border-emerald-200 dark:border-gray-600 rounded-lg text-gray-800 dark:text-gray-200 whitespace-pre-wrap text-sm leading-relaxed">{result.recommendedSolution}</p>
                     </div>
                     <p className="text-xs text-center text-gray-500 dark:text-gray-400 pt-2">
                         Disclaimer: This is an AI-generated prediction. Always verify with a qualified medical professional before making any clinical decisions.

@@ -139,6 +139,19 @@ const CitizenApp: React.FC<CitizenAppProps> = ({ onLogout }) => {
     });
   }, [activeCitizen]);
 
+  // Persist profile changes to localStorage whenever profile is updated via setProfile
+  const handleSetProfile: React.Dispatch<React.SetStateAction<Profile>> = useCallback((action) => {
+    setProfile((prev) => {
+      const next = typeof action === 'function' ? action(prev) : action;
+      try {
+        localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  }, []);
+
   const hydrateManualLocation = useCallback(() => {
     const saved = getManualLocation(activeOwnerId || undefined);
     if (!saved) {
@@ -241,7 +254,7 @@ const CitizenApp: React.FC<CitizenAppProps> = ({ onLogout }) => {
       case 'My Location':
         return <MyLocation />;
       case 'Settings':
-        return <Settings profile={profile} setProfile={setProfile} />;
+        return <Settings profile={profile} setProfile={handleSetProfile} />;
       default:
         return (
           <CitizenHome
